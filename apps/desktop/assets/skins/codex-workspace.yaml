@@ -73,7 +73,10 @@ customCSS: |
   [data-contrib-shell], [data-slot="sidebar-wrapper"] { background-color: transparent; }
   [data-chat-surface] { background: transparent; }
   [data-chat-surface] [data-slot="composer-bounds"] { background: transparent; }
-  [data-slot="aui_thread-content"] { max-width: 68rem; margin-inline: auto; padding-inline: 2rem; }
+  [data-slot="aui_thread-content"] { max-width: 52rem; margin-inline: auto; padding-inline: 1.5rem; }
+  @media (min-width: 1280px) {
+    [data-slot="aui_thread-content"] { max-width: min(48rem, calc(100% - 22rem)); margin-inline: 1rem auto; }
+  }
   [data-tour="sessions-sidebar"] { background-color: rgba(255,255,255,0.82); }
   [data-slot="aui_assistant-message-content"] {
     background-color: rgba(255,255,255,0.88);
