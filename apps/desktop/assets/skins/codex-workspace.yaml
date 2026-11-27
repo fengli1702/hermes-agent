@@ -1,0 +1,55 @@
+name: codex-workspace
+description: 大字号、黑白机器切换与可自定义壁纸的工作区
+colors:
+  background: '#ffffff'
+  ui_text: '#202123'
+  ui_accent: '#242426'
+  ui_border: '#e5e5e7'
+  ui_error: '#b42318'
+  banner_border: '#e5e5e7'
+  banner_text: '#202123'
+  banner_title: '#202123'
+  banner_accent: '#242426'
+  banner_dim: '#71717a'
+  status_bar_bg: '#f7f7f8'
+  completion_menu_bg: '#f7f7f8'
+  prompt: '#202123'
+  response_border: '#e5e5e7'
+customCSS: |
+  html { font-size: 18px; }
+  :root {
+    --conversation-text-base-size: 0.94rem;
+    --conversation-tool-base-size: 0.8rem;
+    --conversation-caption-base-size: 0.8rem;
+    --conversation-base-line-height: 1.5rem;
+    --conversation-caption-base-line-height: 1.2rem;
+    --theme-sidebar-background: #f7f7f8;
+    --theme-sidebar-border: #eaeaed;
+    --theme-user-bubble: #f3f3f5;
+    --theme-user-bubble-border: #e5e5e7;
+    --profile-glyph-background: #ececef;
+    --profile-glyph-foreground: #242426;
+  }
+  [data-slot="aui_intro"] { color: #71717a; }
+  [data-slot="profile-rail"] { padding: 8px 2px 4px; }
+  [data-slot="profile-rail"] .profile-rail-tile {
+    background-color: #f0f0f2 !important;
+    color: #202123 !important;
+  }
+  [data-slot="profile-rail"] .profile-rail-tile[aria-pressed="true"] {
+    background-color: #e2e2e5 !important;
+    box-shadow: inset 0 0 0 1px #a1a1aa !important;
+    font-weight: 600;
+  }
+  [data-slot="workspace-mark"] path { stroke: #ffffff; }
+  [data-chat-surface] {
+    background-image: linear-gradient(90deg, rgba(255,255,255,0.96) 0%, rgba(255,255,255,0.88) 42%, rgba(255,255,255,0.26) 100%), var(--workspace-wallpaper, none);
+    background-size: cover, auto 100%;
+    background-position: center, right center;
+    background-repeat: no-repeat;
+  }
+  [data-chat-surface] [data-slot="composer-bounds"] { background: transparent; }
+  [data-slot="aui_assistant-message-content"] {
+    background-color: rgba(255,255,255,0.88);
+    border-radius: 8px;
+  }

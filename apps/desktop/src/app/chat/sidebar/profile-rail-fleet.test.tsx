@@ -259,11 +259,12 @@ describe('ProfileRail overflow', () => {
     mask = observeMask()
   })
 
-  it('marks only clipped edges and leaves create/import outside the scrolling profiles', () => {
+  it('marks only clipped fleet edges and leaves create/import outside the scrolling profiles', async () => {
+    armFleet()
     profiles.set(
       Array.from({ length: 8 }, (_, index) => ({ is_default: index === 0, name: index ? `agent${index}` : 'default' }))
     )
-    const { container } = render(<ProfileRail />)
+    const container = await renderFleet()
     const square = screen.getByRole('button', { name: 'agent1' })
     const scroller = square.closest('.overflow-x-auto') as HTMLDivElement
     expect(scroller).not.toBeNull()
@@ -293,11 +294,12 @@ describe('ProfileRail overflow', () => {
     expect(container.querySelector('[data-slot="profile-dropdown"]')).toBeNull()
   })
 
-  it('maps negative RTL offsets to physical clipped edges and scrolls toward hidden profiles', () => {
+  it('maps negative RTL offsets to physical clipped edges and scrolls toward hidden profiles', async () => {
+    armFleet()
     profiles.set(
       Array.from({ length: 8 }, (_, index) => ({ is_default: index === 0, name: index ? `agent${index}` : 'default' }))
     )
-    render(<ProfileRail />)
+    await renderFleet()
     const scroller = screen.getByRole('button', { name: 'agent1' }).closest('.overflow-x-auto') as HTMLDivElement
     scroller.style.direction = 'rtl'
     Object.defineProperties(scroller, {
@@ -315,11 +317,12 @@ describe('ProfileRail overflow', () => {
     expect(mask.mock.calls.at(-1)?.[0]).toContain('transparent)')
   })
 
-  it('restores wheel navigation and edge feedback after leaving the condensed menu', () => {
+  it('restores fleet wheel navigation and edge feedback after leaving the condensed menu', async () => {
+    armFleet()
     profiles.set(
       Array.from({ length: 14 }, (_, index) => ({ is_default: index === 0, name: index ? `agent${index}` : 'default' }))
     )
-    const { container } = render(<ProfileRail />)
+    const container = await renderFleet()
     expect(container.querySelector('[data-slot="profile-dropdown"]')).not.toBeNull()
     act(() => profiles.set(profiles.get().slice(0, 8)))
     const scroller = screen.getByRole('button', { name: 'agent1' }).closest('.overflow-x-auto') as HTMLDivElement
@@ -339,6 +342,34 @@ describe('ProfileRail overflow', () => {
 })
 
 describe('ProfileRail local profile switch', () => {
+  it('shows full host names and keeps management in the separate header menu', async () => {
+    profiles.set([
+      { is_default: true, name: 'default' },
+      { is_default: false, name: 'hk-4090' },
+      { is_default: false, name: 'hk-4090-2' },
+      { is_default: false, name: 'hk-h20' },
+      { is_default: false, name: 'huawei' },
+      { is_default: false, name: 'coriander' }
+    ])
+    const header = render(<div />).container
+    render(<ProfileRail actionsContainer={header} />)
+
+    for (const name of ['hk-4090', 'hk-4090-2', 'hk-h20', 'huawei', 'coriander']) {
+      expect(screen.getByRole('button', { name }).textContent).toContain(name)
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: 'hk-4090-2' }))
+    expect(selectProfile).toHaveBeenCalledWith('hk-4090-2')
+    expect(screen.queryByRole('button', { name: 'New profile' })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: 'New profile' })).toBeNull()
+    fireEvent.pointerDown(within(header).getByRole('button', { name: 'Manage profiles…' }), {
+      button: 0,
+      ctrlKey: false
+    })
+    expect(await screen.findByRole('menuitem', { name: 'New profile' })).toBeTruthy()
+    expect(screen.getByRole('menuitem', { name: 'Show all profiles' })).toBeTruthy()
+  })
+
   it('marks the picked square busy while it activates, then failed when the switch rejects', () => {
     profiles.set([
       { is_default: true, name: 'default' },

@@ -1,22 +1,13 @@
 import {
-  closestCenter,
-  DndContext,
   type DragEndEvent,
   type DragOverEvent,
   type DragStartEvent,
   KeyboardSensor,
-  type Modifier,
   PointerSensor,
   useSensor,
   useSensors
 } from '@dnd-kit/core'
-import {
-  arrayMove,
-  horizontalListSortingStrategy,
-  SortableContext,
-  sortableKeyboardCoordinates,
-  useSortable
-} from '@dnd-kit/sortable'
+import { arrayMove, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { LOCAL_CONNECTION_ID } from '@hermes/shared'
 import { useStore } from '@nanostores/react'
@@ -111,13 +102,19 @@ import { FleetGatewayMenuGroup } from './fleet-gateway-menu-group'
 import { buildRestGroups, countRestAgents, type FleetAgent, type FleetGroup, fleetRouteKey } from './fleet-rail'
 import { useLocalDeviceSwitch } from './local-device-switch'
 import { ProfileLaunchContextMenu, ProfileLaunchMenuSection } from './profile-launch-menu'
+import { ProfileRailActions } from './profile-rail-actions'
+import {
+  nativeProfileRailExpanded,
+  ProfileRailFrame,
+  ProfileRailScroller,
+  ProfileRailSortables,
+  profileTileStyle
+} from './profile-rail-layout'
 import { ProfileRemoteOverrideDialog } from './profile-remote-override-dialog'
 import { ProfileRowGlyph, UnservedProfileNote, useUnservedProfiles } from './unserved-profiles'
 import { useFleetRoster } from './use-fleet-roster'
 import { useProfilePrewarm } from './use-profile-prewarm'
 import { useProfileRailRefreshOnActive } from './use-profile-rail-refresh-on-active'
-
-const RAIL_GAP = 4 // px — matches gap-1 between squares.
 
 // Past this many profiles the strip of colored squares stops scaling (tiny
 // drag targets, endless horizontal scroll), so the rail collapses to a compact
@@ -187,26 +184,8 @@ function useProfileStatus(profile: null | string, connectionId: null | string | 
 const RAIL_TRANSITION = REORDER_RAIL_TRANSITION
 const DRAG_TRANSITION = REORDER_DRAG_TRANSITION_CSS
 
-// The rail is a single horizontal strip of fixed cells. Pin drags to the x-axis
-// (no cross-axis scrollbar), snap to whole cells so a square steps slot-to-slot
-// instead of gliding, and clamp to the occupied strip so it can't float past the
-// last profile onto the "+".
-const stepThroughCells: Modifier = ({ containerNodeRect, draggingNodeRect, transform }) => {
-  if (!draggingNodeRect || !containerNodeRect) {
-    return { ...transform, y: 0 }
-  }
-
-  const pitch = draggingNodeRect.width + RAIL_GAP
-  const minX = containerNodeRect.left - draggingNodeRect.left
-  const maxX = containerNodeRect.right - draggingNodeRect.right
-  const snapped = Math.round(transform.x / pitch) * pitch
-
-  return { ...transform, x: Math.min(maxX, Math.max(minX, snapped)), y: 0 }
-}
-
-// Arc-Spaces-style profile rail at the sidebar foot: a default↔all toggle pinned
-// left, the colored named profiles scrolling between, and Manage pinned right.
-// The active profile pops in its own color — the "where am I" cue.
+// A single native gateway uses readable, monochrome profile tiles. Fleets keep
+// their gateway grouping on a horizontal strip; large/browser fleets use a menu.
 //
 // With one registered gateway this is the whole story. With several, the rail
 // becomes the FLEET rail: the active gateway's profiles stay exactly as they
@@ -216,7 +195,20 @@ const stepThroughCells: Modifier = ({ containerNodeRect, draggingNodeRect, trans
 // of those squares is a profile pick on that gateway, landing on that exact
 // (gateway, profile) with no dial. Groups keep registry order regardless of
 // which one is active, so a square never moves under the pointer that clicked it.
-export function ProfileRail() {
+interface ProfileRailProps {
+  actionsContainer?: HTMLElement | null
+  visible?: boolean
+}
+
+export function ProfileRailDock({ visible = true, ...props }: ProfileRailProps) {
+  return visible ? (
+    <div className="shrink-0 px-0.5 pb-1 pt-0.5">
+      <ProfileRail {...props} />
+    </div>
+  ) : null
+}
+
+export function ProfileRail({ actionsContainer }: ProfileRailProps) {
   const { t, locale } = useI18n()
   const p = t.profiles
   const profiles = useStore($profiles)
@@ -308,6 +300,7 @@ export function ProfileRail() {
   // Too many profiles for the square strip → collapse to the select. Declared
   // ahead of the wheel effect, which re-binds when the strip mounts/unmounts.
   const condensed = railCondensed(profiles.length, restGroups)
+  const expanded = nativeProfileRailExpanded(condensed, fleet, profiles.length)
 
   const measureScroll = useCallback(() => {
     const el = scrollRef.current
@@ -498,46 +491,51 @@ export function ProfileRail() {
 
   // The sortable strip of the active gateway's named profiles (unchanged
   // from the single-gateway rail; fleet mode only decides where it sits).
-  const activeStrip = (
-    <>
-      {multiProfile && (
-        <DndContext
-          collisionDetection={closestCenter}
-          modifiers={[stepThroughCells]}
-          onDragCancel={() => setDragging(false)}
-          onDragEnd={handleDragEnd}
-          onDragOver={handleDragOver}
-          onDragStart={handleDragStart}
-          sensors={sensors}
-        >
-          <SortableContext items={named.map(profile => profile.name)} strategy={horizontalListSortingStrategy}>
-            {/* relative → the strip is the dragged square's offsetParent, so the
-              clamp modifier bounds drags to the occupied cells (not the +). */}
-            <div className="relative flex items-center gap-1">
-              {named.map(profile => (
-                <ProfileSquare
-                  active={!isAll && normalizeProfileKey(profile.name) === activeKey}
-                  color={resolveProfileColor(profile.name, colors)}
-                  connectionId={namedProfileConnectionId}
-                  failed={switchFailure?.profile === normalizeProfileKey(profile.name)}
-                  key={profile.name}
-                  label={profileLabel(profile)}
-                  name={profile.name}
-                  onDelete={() => setPendingDelete(profile)}
-                  onEditSoul={() => setPendingSoul(profile.name)}
-                  onRecolor={color => setProfileColor(profile.name, color)}
-                  onRename={() => setPendingRename(profile)}
-                  onSelect={() => selectProfile(profile.name)}
-                  pending={switchPending === normalizeProfileKey(profile.name)}
-                  remoteHost={remoteOverrides[normalizeProfileKey(profile.name)]?.host ?? null}
-                  sandboxed={isSandboxed(profile.name)}
-                />
-              ))}
-            </div>
-          </SortableContext>
-        </DndContext>
-      )}
-    </>
+  const activeStrip = multiProfile && (
+    <ProfileRailSortables
+      expanded={expanded}
+      home={
+        homeProfile && (
+          <ProfilePill
+            active={onDefault}
+            connectionId={activeConnectionId ?? undefined}
+            glyph="home"
+            label={p.switchToProfile(profileLabel(homeProfile))}
+            onSelect={() => selectProfile(homeProfile.name)}
+            pending={switchPending === normalizeProfileKey(homeProfile.name)}
+            profile={homeProfile.name}
+            visibleLabel={profileLabel(homeProfile)}
+          />
+        )
+      }
+      items={named.map(profile => profile.name)}
+      onDragCancel={() => setDragging(false)}
+      onDragEnd={handleDragEnd}
+      onDragOver={handleDragOver}
+      onDragStart={handleDragStart}
+      sensors={sensors}
+    >
+      {named.map(profile => (
+        <ProfileSquare
+          active={!isAll && normalizeProfileKey(profile.name) === activeKey}
+          color={resolveProfileColor(profile.name, colors)}
+          connectionId={namedProfileConnectionId}
+          expanded={expanded}
+          failed={switchFailure?.profile === normalizeProfileKey(profile.name)}
+          key={profile.name}
+          label={profileLabel(profile)}
+          name={profile.name}
+          onDelete={() => setPendingDelete(profile)}
+          onEditSoul={() => setPendingSoul(profile.name)}
+          onRecolor={color => setProfileColor(profile.name, color)}
+          onRename={() => setPendingRename(profile)}
+          onSelect={() => selectProfile(profile.name)}
+          pending={switchPending === normalizeProfileKey(profile.name)}
+          remoteHost={remoteOverrides[normalizeProfileKey(profile.name)]?.host ?? null}
+          sandboxed={isSandboxed(profile.name)}
+        />
+      ))}
+    </ProfileRailSortables>
   )
 
   return (
@@ -545,14 +543,17 @@ export function ProfileRail() {
     // tour collector and the tip catalog, and the rail's one other durable
     // handle is a TRANSLATED aria-label, which stops matching the moment the
     // app isn't in English.
-    <div
-      aria-label={p.title}
-      className="flex min-w-0 items-center gap-0.5"
-      data-slot="profile-rail"
-      data-tip-region=""
-      data-tour="profile-rail"
-      role="group"
-    >
+    <ProfileRailFrame expanded={expanded} label={p.title}>
+      {expanded && (
+        <ProfileRailActions
+          container={actionsContainer}
+          onAll={() => setShowAllProfiles(true)}
+          onConnect={() => navigate(`${SETTINGS_ROUTE}?tab=gateway`)}
+          onCreate={() => setCreateOpen(true)}
+          onImport={() => void runImportProfileFlow()}
+          onManage={() => navigate(PROFILES_ROUTE)}
+        />
+      )}
       {/* Fleet: every gateway carries its own home square inside its group, so
           the pinned pill is purely the "all profiles on this gateway" toggle. */}
       {fleet && (
@@ -567,23 +568,16 @@ export function ProfileRail() {
       {/* One button toggles default ↔ all: home face when scoped to a profile,
           layers face when showing everything. Pinned left like Manage is right.
           Hidden until a second profile exists. */}
-      {!fleet &&
-        multiProfile &&
-        (homeProfile ? (
-          // On default → toggle to all. Anywhere else (all view or a named
-          // profile) → return to default. So leaving a profile never lands on all.
-          <ProfilePill
-            active={isAll || onDefault}
-            connectionId={activeConnectionId ?? undefined}
-            glyph={isAll ? 'layers' : 'home'}
-            label={onDefault ? p.showAllProfiles : p.switchToProfile(profileLabel(homeProfile))}
-            onSelect={() => (onDefault ? setShowAllProfiles(true) : selectProfile(homeProfile.name))}
-            pending={switchPending === normalizeProfileKey(homeProfile.name)}
-            profile={homeProfile.name}
-          />
-        ) : (
-          <ProfilePill active={isAll} glyph="layers" label={p.allProfiles} onSelect={() => setShowAllProfiles(true)} />
-        ))}
+      {!fleet && multiProfile && (
+        <HomeProfilePill
+          connectionId={activeConnectionId ?? undefined}
+          expanded={expanded}
+          homeProfile={homeProfile}
+          isAll={isAll}
+          onDefault={onDefault}
+          switchPending={switchPending}
+        />
+      )}
 
       {/* Single-profile: the active default's home icon next to the create +. */}
       {!fleet && !multiProfile && defaultProfile && (
@@ -620,67 +614,64 @@ export function ProfileRail() {
         </div>
       ) : (
         <>
-          <div
-            className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          <ProfileRailScroller
+            contentRef={scrollContentRef}
+            dragging={dragging}
+            expanded={expanded}
             onScroll={measureScroll}
-            ref={scrollRef}
-            style={{ maskImage: dragging ? undefined : scrollMask }}
+            scrollMask={scrollMask}
+            scrollRef={scrollRef}
           >
-            <div className="flex shrink-0 items-center gap-1" ref={scrollContentRef}>
-              {/* The active gateway's squares. In fleet mode they sit in the
-              gateway's registry slot with a home square at their head, so the
-              strip keeps one shape whichever gateway is active. */}
-              {fleet
-                ? fleetSequence.map((entry, index) =>
-                    entry.kind === 'active' ? (
-                      <Fragment key="active">
-                        <FleetDivider
-                          connection={activeConnection}
-                          first={index === 0}
-                          label={activeConnection ? p.fleet.gateway(activeConnection.label) : null}
-                          reachable
-                        />
-                        <span
-                          aria-label={activeConnection ? p.fleet.gateway(activeConnection.label) : undefined}
-                          className="flex shrink-0 items-center gap-1"
-                          data-active="true"
-                          data-connection-id={activeConnection?.id}
-                          data-slot="profile-rail-gateway"
-                          role="group"
-                        >
-                          {defaultProfile && (
-                            <ProfilePill
-                              active={onDefault}
-                              connectionId={activeConnectionId ?? undefined}
-                              glyph="home"
-                              label={profileLabel(defaultProfile)}
-                              onSelect={() => selectProfile(defaultProfile.name)}
-                              profile={defaultProfile.name}
-                            />
-                          )}
-                          {activeStrip}
-                        </span>
-                      </Fragment>
-                    ) : (
-                      <FleetRestGroup
-                        colors={colors}
+            {fleet
+              ? fleetSequence.map((entry, index) =>
+                  entry.kind === 'active' ? (
+                    <Fragment key="active">
+                      <FleetDivider
+                        connection={activeConnection}
                         first={index === 0}
-                        group={entry.group}
-                        key={entry.group.connectionId}
-                        onDelete={setPendingRestDelete}
-                        onEditSoul={setPendingRestSoul}
-                        onRecolor={(agent, color) => setProfileColor(agent.profile, color)}
-                        onRename={setPendingRestRename}
-                        onSelect={switchToRest}
-                        pendingRoute={pendingRoute}
+                        label={activeConnection ? p.fleet.gateway(activeConnection.label) : null}
+                        reachable
                       />
-                    )
+                      <span
+                        aria-label={activeConnection ? p.fleet.gateway(activeConnection.label) : undefined}
+                        className="flex shrink-0 items-center gap-1"
+                        data-active="true"
+                        data-connection-id={activeConnection?.id}
+                        data-slot="profile-rail-gateway"
+                        role="group"
+                      >
+                        {defaultProfile && (
+                          <ProfilePill
+                            active={onDefault}
+                            connectionId={activeConnectionId ?? undefined}
+                            glyph="home"
+                            label={profileLabel(defaultProfile)}
+                            onSelect={() => selectProfile(defaultProfile.name)}
+                            profile={defaultProfile.name}
+                          />
+                        )}
+                        {activeStrip}
+                      </span>
+                    </Fragment>
+                  ) : (
+                    <FleetRestGroup
+                      colors={colors}
+                      first={index === 0}
+                      group={entry.group}
+                      key={entry.group.connectionId}
+                      onDelete={setPendingRestDelete}
+                      onEditSoul={setPendingRestSoul}
+                      onRecolor={(agent, color) => setProfileColor(agent.profile, color)}
+                      onRename={setPendingRestRename}
+                      onSelect={switchToRest}
+                      pendingRoute={pendingRoute}
+                    />
                   )
-                : activeStrip}
-            </div>
-          </div>
-          <AddProfileButton label={p.newProfile} onClick={() => setCreateOpen(true)} />
-          <ImportProfileButton label={p.importProfile} />
+                )
+              : activeStrip}
+          </ProfileRailScroller>
+          {!expanded && <AddProfileButton label={p.newProfile} onClick={() => setCreateOpen(true)} />}
+          {!expanded && <ImportProfileButton label={p.importProfile} />}
         </>
       )}
 
@@ -688,21 +679,13 @@ export function ProfileRail() {
           overlay is the only place to edit a profile's SOUL.md, and a
           single-profile user must be able to edit the default's persona
           without first creating a throwaway second profile. */}
-      <ProfilePill active={false} glyph="ellipsis" label={p.manageProfiles} onSelect={() => navigate(PROFILES_ROUTE)} />
+      <ProfileManagement expanded={expanded} multipleConnections={multipleConnections} />
 
       {localDeviceDialog}
 
       {/* Multi-gateway discoverability: before a second source exists, a plug
           pinned beside Manage deep-links to the unified Gateways page. Once
           there are several sources, the same action lives in their selector. */}
-      {!multipleConnections && (
-        <ProfilePill
-          active={false}
-          glyph="plug"
-          label={p.connectGateway}
-          onSelect={() => navigate(`${SETTINGS_ROUTE}?tab=gateway`)}
-        />
-      )}
 
       {/* Land in the new profile on a fresh chat (selectProfile triggers the
           new-session reset), not stuck on the session you were just in. */}
@@ -760,13 +743,82 @@ export function ProfileRail() {
       />
 
       <ProfileRemoteOverrideDialog profileNames={profileNames} />
-    </div>
+    </ProfileRailFrame>
   )
 }
 
 // Right-click → Edit SOUL.md for a sidebar profile — the same in-app markdown
 // editor as the memory-graph node edit, so a profile's persona is editable
 // without opening the Manage overlay.
+function ProfileManagement({ expanded, multipleConnections }: { expanded: boolean; multipleConnections: boolean }) {
+  const navigate = useNavigate()
+  const { t } = useI18n()
+
+  if (expanded) {
+    return null
+  }
+
+  return (
+    <>
+      <ProfilePill
+        active={false}
+        glyph="ellipsis"
+        label={t.profiles.manageProfiles}
+        onSelect={() => navigate(PROFILES_ROUTE)}
+      />
+      {!multipleConnections && (
+        <ProfilePill
+          active={false}
+          glyph="plug"
+          label={t.profiles.connectGateway}
+          onSelect={() => navigate(`${SETTINGS_ROUTE}?tab=gateway`)}
+        />
+      )}
+    </>
+  )
+}
+
+interface HomeProfilePillProps {
+  connectionId: string | undefined
+  expanded: boolean
+  homeProfile: ProfileInfo | undefined
+  isAll: boolean
+  onDefault: boolean
+  switchPending: null | string
+}
+
+function HomeProfilePill({
+  connectionId,
+  expanded,
+  homeProfile,
+  isAll,
+  onDefault,
+  switchPending
+}: HomeProfilePillProps) {
+  const { t } = useI18n()
+  const p = t.profiles
+
+  if (expanded) {
+    return null
+  }
+
+  if (!homeProfile) {
+    return <ProfilePill active={isAll} glyph="layers" label={p.allProfiles} onSelect={() => setShowAllProfiles(true)} />
+  }
+
+  return (
+    <ProfilePill
+      active={isAll || onDefault}
+      connectionId={connectionId}
+      glyph={isAll ? 'layers' : 'home'}
+      label={onDefault ? p.showAllProfiles : p.switchToProfile(profileLabel(homeProfile))}
+      onSelect={() => (onDefault ? setShowAllProfiles(true) : selectProfile(homeProfile.name))}
+      pending={switchPending === normalizeProfileKey(homeProfile.name)}
+      profile={homeProfile.name}
+    />
+  )
+}
+
 function EditSoulDialog({
   gatewayLabel,
   onClose,
@@ -1111,6 +1163,7 @@ interface ProfilePillProps {
   slot?: string
   connectionId?: string
   profile?: string
+  visibleLabel?: string
 }
 
 function ProfilePill({
@@ -1122,7 +1175,8 @@ function ProfilePill({
   onSelect,
   pending = false,
   profile,
-  slot
+  slot,
+  visibleLabel
 }: ProfilePillProps) {
   const { t } = useI18n()
   const p = t.profiles
@@ -1143,16 +1197,19 @@ function ProfilePill({
           'bg-transparent text-(--ui-text-tertiary) hover:bg-(--ui-control-hover-background) hover:text-foreground',
           active && 'bg-(--ui-control-active-background) text-foreground',
           muted && 'opacity-55 hover:opacity-100',
-          summary && !active && 'relative'
+          summary && !active && 'relative',
+          visibleLabel && 'profile-rail-tile w-full justify-start gap-2 rounded-md text-xs font-medium'
         )}
         data-connection-id={connectionId}
         data-slot={slot}
         onClick={onSelect}
-        size="icon-xs"
+        size={visibleLabel ? 'sm' : 'icon-xs'}
+        style={visibleLabel ? profileTileStyle(active) : undefined}
         type="button"
         variant="ghost"
       >
         {pending ? <Loader2 className="animate-spin" /> : <Codicon name={glyph} size="0.875rem" />}
+        {visibleLabel && <span className="truncate">{visibleLabel}</span>}
         {summary && !active && (
           <span className="absolute -right-0.5 -top-0.5">
             <ProfileStatusDot summary={summary} />
@@ -1313,7 +1370,7 @@ function RestSquare({
 }) {
   const { t } = useI18n()
   const p = t.profiles
-  const hue = color ?? 'var(--ui-text-quaternary)'
+  const hue = 'var(--ui-text-primary)'
   const [pickerOpen, setPickerOpen] = useState(false)
   const label = p.fleet.onGateway(agent.profile, agent.connectionLabel)
 
@@ -1345,7 +1402,7 @@ function RestSquare({
                     data-profile={agent.profile}
                     data-slot="profile-rail-rest-square"
                     onClick={onSelect}
-                    style={{ backgroundColor: profileColorSoft(hue, 22), color: color ?? undefined }}
+                    style={{ backgroundColor: profileColorSoft(hue, 10), color: hue }}
                     type="button"
                   >
                     {pending ? (
@@ -1423,6 +1480,7 @@ interface ProfileSquareProps {
   active: boolean
   color: null | string
   connectionId: null | string
+  expanded?: boolean
   // The last rail pick of this profile was rejected (#81094): marked until the
   // next switch or a dismiss, mirroring the chat's failure strip.
   failed: boolean
@@ -1499,7 +1557,10 @@ function RunsElsewhereBadge({ sandboxed }: { sandboxed: boolean }) {
   )
 }
 
-interface ProfileSquareContentProps extends Pick<ProfileSquareProps, 'active' | 'failed' | 'label' | 'pending'> {
+interface ProfileSquareContentProps extends Pick<
+  ProfileSquareProps,
+  'active' | 'expanded' | 'failed' | 'label' | 'pending'
+> {
   // The profile runs on a remote host or in a plugin's sandbox.
   runsElsewhere: boolean
   sandboxed: boolean
@@ -1508,6 +1569,7 @@ interface ProfileSquareContentProps extends Pick<ProfileSquareProps, 'active' | 
 
 function ProfileSquareContent({
   active,
+  expanded,
   failed,
   label,
   pending,
@@ -1517,7 +1579,11 @@ function ProfileSquareContent({
 }: ProfileSquareContentProps) {
   return (
     <>
-      {pending ? <Loader2 aria-hidden="true" className="size-3 animate-spin" /> : profileShortLabel(label)}
+      {pending ? (
+        <Loader2 aria-hidden="true" className="size-3 animate-spin" />
+      ) : (
+        <span className={expanded ? 'truncate' : undefined}>{expanded ? label : profileShortLabel(label)}</span>
+      )}
       {/* The globe or shield stays at the top, separate from switch/session status. */}
       {runsElsewhere && <RunsElsewhereBadge sandboxed={sandboxed} />}
       {/* Failed picks take precedence over the inactive profile's session rollup. */}
@@ -1539,17 +1605,13 @@ function ProfileSquareContent({
 // color picker — the "hard press" gesture, distinct from tap-to-select.
 const LONG_PRESS_MS = 450
 
-// A profile *is* its colored square — no icon-button chrome. Soft profile-tint
-// fill + the initial in the full color; the active one pops to full opacity with
-// a color ring. These pack tightly so the rail reads as a strip of profiles,
-// drag-sort to reorder (a tap below the drag threshold still selects), and
-// right-click to rename/delete. The button carries both the tooltip and
-// context-menu triggers via nested asChild Slots, so a single element keeps the
-// dnd listeners, hover tip, and right-click menu.
+// The same profile button serves the native label grid and the compact fleet
+// strip. Its route, drag, context menu and status semantics stay identical.
 function ProfileSquare({
   active,
   color,
   connectionId,
+  expanded = false,
   failed,
   label,
   name,
@@ -1566,7 +1628,7 @@ function ProfileSquare({
   const p = t.profiles
   const runsWhere = profileRunsWhere(p, remoteHost, sandboxed)
   const routeEntry = useProfileRouteEntry(p, name)
-  const hue = color ?? 'var(--ui-text-quaternary)'
+  const hue = 'var(--ui-text-primary)'
   const [pickerOpen, setPickerOpen] = useState(false)
   const pressTimer = useRef<null | number>(null)
   const suppressClick = useRef(false)
@@ -1623,16 +1685,21 @@ function ProfileSquare({
                   <button
                     aria-busy={pending || undefined}
                     className={cn(
-                      'relative grid size-5 shrink-0 cursor-grab touch-none select-none place-items-center rounded-[3px] text-[0.5625rem] font-semibold uppercase leading-none transition-opacity hover:opacity-100 aria-busy:opacity-100',
-                      active ? 'opacity-100' : 'opacity-55',
+                      'relative shrink-0 cursor-grab touch-none select-none font-medium leading-none transition-opacity hover:opacity-100 aria-busy:opacity-100',
+                      expanded
+                        ? 'profile-rail-tile flex h-9 min-w-0 w-full items-center justify-start rounded-md px-3 text-xs'
+                        : 'grid size-5 place-items-center rounded-[3px] text-[0.5625rem] uppercase',
+                      active || expanded ? 'opacity-100' : 'opacity-55',
                       isDragging && 'z-10 cursor-grabbing opacity-100'
                     )}
                     data-switch-failed={failed ? '' : undefined}
                     ref={setNodeRef}
                     style={{
-                      backgroundColor: profileColorSoft(hue, active ? 30 : 22),
+                      backgroundColor: active
+                        ? 'var(--ui-control-active-background)'
+                        : 'var(--ui-control-hover-background)',
                       boxShadow: [ring, lift].filter(Boolean).join(', ') || undefined,
-                      color: color ?? undefined,
+                      color: hue,
                       // Glide the dragged square between snapped cells with a little
                       // overshoot (no scale — the overflow-x strip would clip it).
                       transform: base,
@@ -1685,6 +1752,7 @@ function ProfileSquare({
                   >
                     <ProfileSquareContent
                       active={active}
+                      expanded={expanded}
                       failed={failed}
                       label={label}
                       pending={pending}
@@ -1697,9 +1765,7 @@ function ProfileSquare({
               </ContextMenuTrigger>
             </PopoverAnchor>
             <TooltipContent>
-              {[runsWhere ? `${label} · ${runsWhere}` : label, statusText, failedText]
-                .filter(Boolean)
-                .join(' · ')}
+              {[runsWhere ? `${label} · ${runsWhere}` : label, statusText, failedText].filter(Boolean).join(' · ')}
             </TooltipContent>
           </Tooltip>
         </TooltipProvider>

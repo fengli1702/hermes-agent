@@ -1,10 +1,10 @@
 import { useState } from 'react'
 
+import { WorkspaceMark } from '@/components/workspace-mark'
 import { useI18n } from '@/i18n'
 import { capitalize, normalize } from '@/lib/text'
 
 import introCopyJsonl from './intro-copy.jsonl?raw'
-import { Wordmark } from './wordmark'
 
 type IntroCopy = {
   headline: string
@@ -146,7 +146,7 @@ function pickCopy(copies: IntroCopy[], seed = 0): IntroCopy {
   return copies[Math.abs(seed) % copies.length] || FALLBACK_COPY[0]
 }
 
-const WORDMARK = 'HERMES AGENT'
+const WORDMARK = 'Hermes'
 
 function resolveCopy(personality?: string, seed?: number): IntroCopy {
   const personalityKey = normalizeKey(personality)
@@ -172,13 +172,14 @@ export function Intro({ personality, seed }: IntroProps) {
 
   return (
     <div
-      className="pointer-events-none flex w-full min-w-0 flex-col items-center justify-center px-0.5 py-6 text-center text-muted-foreground sm:px-6 lg:px-8"
+      className="pointer-events-none flex w-full min-w-0 flex-col items-center justify-center px-6 py-10 text-center text-muted-foreground"
       data-slot="aui_intro"
     >
-      <div className="w-full min-w-0">
-        <Wordmark className="mb-1" text={WORDMARK} />
+      <div className="flex w-full min-w-0 flex-col items-center gap-4">
+        <WorkspaceMark />
+        <h1 className="m-0 text-4xl font-semibold tracking-tight text-foreground">{WORDMARK}</h1>
 
-        <p className="m-0 text-center leading-normal tracking-tight">{body}</p>
+        <p className="m-0 max-w-md text-sm leading-relaxed">{body}</p>
       </div>
     </div>
   )

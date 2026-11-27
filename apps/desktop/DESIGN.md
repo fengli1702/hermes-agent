@@ -238,6 +238,19 @@ Sizes: `default`, `xs`, `overlay` (titlebar glyph counts).
 
 ## Profile rail
 
+On a native single-gateway workspace, the rail shows full profile labels in a
+two-column grid of monochrome tiles. The default profile stays pinned first;
+named profiles retain drag reordering using two-dimensional hit testing.
+The active tile uses a soft neutral fill and an inset outline, with the same
+legible foreground as inactive tiles; status dots keep their
+semantic meaning. The all-profiles, create, import and management actions live
+in a single overflow menu at the top of the sidebar, outside the machine grid.
+Fleet rails retain their horizontal ordering, and browser/narrow fleets retain
+the condensed menu. A workspace skin can neutralize menu glyphs through
+`--profile-glyph-background` and `--profile-glyph-foreground`.
+The codex-workspace skin supports a local `--workspace-wallpaper` image and
+larger typography; the personal image stays in the user's skin, outside Git.
+
 The profile rail keeps its create/import actions outside the scrolling squares.
 Clipped horizontal edges reuse `edgeMask(edges, 'x')` from `fade-scroll.tsx`;
 the default axis remains vertical for `FadeScroll`. Fitting content is unmasked,

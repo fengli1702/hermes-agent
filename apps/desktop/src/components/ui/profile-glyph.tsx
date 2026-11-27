@@ -35,7 +35,10 @@ export function ProfileGlyph({
         'grid size-4 shrink-0 place-items-center rounded-[3px] text-[0.5rem] font-semibold uppercase leading-none',
         className
       )}
-      style={{ backgroundColor: profileColorSoft(color ?? 'var(--ui-text-quaternary)', 22), color: color ?? undefined }}
+      style={{
+        backgroundColor: `var(--profile-glyph-background, ${profileColorSoft(color ?? 'var(--ui-text-quaternary)', 22)})`,
+        color: `var(--profile-glyph-foreground, ${color ?? 'var(--ui-text-primary)'})`
+      }}
       {...props}
     >
       {initial}

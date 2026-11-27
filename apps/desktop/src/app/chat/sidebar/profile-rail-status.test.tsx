@@ -141,8 +141,8 @@ describe('ProfileRail per-profile status (#91710)', () => {
 
     // default is the active home: no status dot on its square, no status in
     // its accessible name — the sidebar it owns already shows the row dots.
-    // (The default square doubles as the "show all" toggle when already home.)
-    const homePill = screen.getByRole('button', { name: 'Show all profiles' })
+    // The default tile remains scoped; the all-profiles action lives in the menu.
+    const homePill = screen.getByRole('button', { name: 'Switch to default' })
 
     expect(homePill.querySelector('[data-slot="profile-status-dot"]')).toBeNull()
 
