@@ -199,7 +199,11 @@ export function ModelOptionsContent({
           {copy.useStandardSpeed}
         </DropdownMenuItem>
       ) : hasFast ? (
-        <DropdownMenuItem className={dropdownMenuRow} onSelect={event => event.preventDefault()}>
+        <DropdownMenuItem
+          className={dropdownMenuRow}
+          data-workspace-speed="fast"
+          onSelect={event => event.preventDefault()}
+        >
           {copy.fast}
           <Switch aria-label={copy.fast} checked={fastOn} className="ml-auto" onCheckedChange={setFast} size="xs" />
         </DropdownMenuItem>

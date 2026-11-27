@@ -250,6 +250,11 @@ the condensed menu. A workspace skin can neutralize menu glyphs through
 `--profile-glyph-background` and `--profile-glyph-foreground`.
 The codex-workspace skin supports a local `--workspace-wallpaper` image and
 larger typography; the personal image stays in the user's skin, outside Git.
+Its visual stage follows the primary conversation's actual reasoning effort
+(high/xhigh/max/ultra), and Fast/Ultrafast adds a restrained lightning layer.
+This presentation never changes model settings or the session's frozen policy.
+Wallpaper uses contain sizing over a softly extended field, preserving headroom
+at every window aspect ratio. The empty-chat brand and stock welcome copy are hidden.
 
 The profile rail keeps its create/import actions outside the scrolling squares.
 Clipped horizontal edges reuse `edgeMask(edges, 'x')` from `fade-scroll.tsx`;
