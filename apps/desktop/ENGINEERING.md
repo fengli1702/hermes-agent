@@ -153,6 +153,9 @@ for all of it is the same — an ordered ladder of candidates:
 1. Precedence is written down, in one place, as data or a pure function.
 2. A candidate is trusted only after it is validated at the right boundary.
    Existence is not proof; probe what you're about to rely on.
+   Source-launcher validation shares successful results for 30 seconds, so
+   boot and ticket setup do not repeatedly start Python. Launcher, PM facts,
+   manifest or environment changes invalidate that result; failures are never cached.
 3. A failed _read_ falls to the next rung; a failed _authoritative write_
    surfaces or rolls back rather than silently retargeting.
 4. A missing capability and a transient failure are different: the first may

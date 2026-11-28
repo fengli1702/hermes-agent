@@ -2,7 +2,8 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 
 import { buildDesktopBackendEnv } from './backend-env'
-import { execProbe, PROBE_TIMEOUT_MS } from './backend-probes'
+import { PROBE_TIMEOUT_MS } from './backend-probes'
+import { probeSourceLauncher } from './source-probe-cache'
 import { resolveInstallationLauncher } from './updater-process'
 
 export interface SourceBackend {
@@ -44,14 +45,18 @@ export async function resolveSourceInstallationBackend(
   const env: NodeJS.ProcessEnv = buildDesktopBackendEnv({ currentEnv: options.env ?? process.env })
 
   try {
-    await execProbe(command, ['--version'], {
-      cwd: root,
-      env: { ...process.env, ...options.env, ...env },
-      shell,
-      stdio: 'ignore',
-      timeout: PROBE_TIMEOUT_MS,
-      windowsHide: true
-    })
+    await probeSourceLauncher(
+      command,
+      {
+        cwd: root,
+        env: { ...process.env, ...options.env, ...env },
+        shell,
+        stdio: 'ignore',
+        timeout: PROBE_TIMEOUT_MS,
+        windowsHide: true
+      },
+      options.hermesHome
+    )
   } catch {
     return null
   }
