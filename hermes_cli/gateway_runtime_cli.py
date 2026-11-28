@@ -3,6 +3,7 @@ from dataclasses import asdict
 import json
 import math
 import sys
+from pathlib import Path
 from contextlib import redirect_stdout
 
 INVALID_INVOCATION = {"state": "inaccessible", "reason_code": "invalid_invocation", "endpoint": None}
@@ -23,9 +24,14 @@ def _verdict_payload(result) -> dict:
         payload["endpoint"]["capabilities"] = sorted(result.endpoint.capabilities)
     # The code THIS client (and any gateway it starts) runs, resolved exactly like the owner's
     # ``endpoint.code_sha``: a client that sees them differ is attached to a gateway that
-    # outlived ``hermes update`` and must restart it rather than re-attach.
-    from hermes_cli.version_info import get_code_identity
+    # outlived ``hermes update``. Prove Desktop-only changes separately, keeping
+    # both real identities; all other code differences retain the restart requirement.
+    from hermes_cli._startup_fast import project_root_str
+    from hermes_cli.version_info import desktop_only_revision_change, get_code_identity
     payload["client_code_sha"] = get_code_identity().get("sha")
+    if result.endpoint and result.endpoint.code_sha != payload["client_code_sha"]:
+        payload["runtime_compatible"] = desktop_only_revision_change(
+            Path(project_root_str()), result.endpoint.code_sha, payload["client_code_sha"])
     return payload
 
 

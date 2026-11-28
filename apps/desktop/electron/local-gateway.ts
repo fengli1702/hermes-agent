@@ -159,8 +159,10 @@ export function parseGatewayEnsureOutput(result: { code: number; stdout: string;
 
 /** `{ gateway, client }` commits when a ready owner provably runs other code than the ensure
  *  client (a gateway that outlived `hermes update` answers model calls 503 "Restart required");
- *  null when they match or either side cannot name its code. */
+ *  null when they match, a Desktop-only diff is proven, or either side cannot name its code. */
 export function staleGatewayCode(payload: Record<string, any>): { gateway: string; client: string } | null {
+  // The canonical CLI proves Desktop-only commits leave the Python owner unchanged.
+  if (payload?.runtime_compatible === true) {return null}
   const gateway = payload?.endpoint?.code_sha
   const client = payload?.client_code_sha
 

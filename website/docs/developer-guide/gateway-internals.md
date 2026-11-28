@@ -620,6 +620,11 @@ fields. Dial `url` with `protocols` as the WebSocket subprotocols, from loopback
 `runtime.describe` for the owner's `session.create` contract, then `session.create` or
 `session.resume`. When `client_code_sha` and `endpoint.code_sha` differ, the gateway outlived
 `hermes update`: restart it (`hermes gateway restart`) rather than keep attaching to old code.
+The ensure verdict may carry `runtime_compatible: true` when a bounded Git diff proves
+every changed file is under `apps/desktop/`. These Desktop-only revisions keep the
+Python owner and its model controls usable without restarting it; both real commit
+identities remain in the verdict. Any backend path or an unprovable diff retains
+the restart requirement.
 
 The ticket is the WebSocket's only credential. It is minted by the control socket's
 `session-ticket` verb (purpose `interactive`, scope `profile`) over the same-user socket, or the

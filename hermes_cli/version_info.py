@@ -12,9 +12,11 @@ Resolution order:
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import tomllib
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Literal, cast
 
@@ -373,3 +375,27 @@ def installed_commit_sha() -> str | None:
         return stamp.commit
     repo_dir = _resolve_repo_dir()
     return _run_git(repo_dir, "rev-parse", "HEAD") if repo_dir is not None else None
+
+
+@lru_cache(maxsize=32)
+def desktop_only_revision_change(root: Path, boot_sha: str | None, disk_sha: str | None) -> bool:
+    """Prove a Git revision changed only Desktop files, which Python never imports.
+
+    Keep both real commit identities. Unknown revisions, missing Git objects and
+    every path outside apps/desktop retain the normal restart requirement.
+    """
+    if not all(isinstance(sha, str) and re.fullmatch(r"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}", sha)
+               for sha in (boot_sha, disk_sha)):
+        return False
+    try:
+        result = subprocess.run(
+            ["git", "diff", "--no-ext-diff", "--no-textconv", "--name-only", "--no-renames", "-z",
+             boot_sha, disk_sha, "--"],
+            cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=3, check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    if result.returncode:
+        return False
+    return all(file.startswith("apps/desktop/") for file in result.stdout.split("\0") if file)

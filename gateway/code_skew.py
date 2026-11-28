@@ -13,6 +13,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from hermes_cli._startup_fast import project_root_str
+from hermes_cli.version_info import desktop_only_revision_change
 
 _PROJECT_ROOT = Path(project_root_str())
 _boot_fingerprint: str | None = None
@@ -55,5 +56,8 @@ def detect_code_skew() -> tuple[str, str] | None:
     """``(boot_rev, disk_rev)`` short labels if the checkout drifted since boot, else ``None``."""
     current = _fingerprint() if _boot_fingerprint is not None else None
     if current is None or current == _boot_fingerprint:
+        return None
+    if desktop_only_revision_change(
+            _PROJECT_ROOT, _boot_fingerprint.rsplit(":", 1)[-1], current.rsplit(":", 1)[-1]):
         return None
     return _short(_boot_fingerprint), _short(current)

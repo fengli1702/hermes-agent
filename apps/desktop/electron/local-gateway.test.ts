@@ -337,6 +337,29 @@ test('a ready owner running other code than this Hermes is restarted once, then 
   expect(restarted).toEqual(['default'])
 })
 
+test('Desktop-only commits keep the canonical owner when the CLI proves runtime compatibility', async () => {
+  const endpoint = {
+    profile_id: '/h',
+    instance_id: 'existing',
+    authority_epoch: 1,
+    runtime_protocol: 1,
+    api_origin: 'http://127.0.0.1:1234',
+    capabilities: ['session-authority-v1'],
+    supervisor: 'none',
+    code_sha: 'old'
+  }
+
+  const restart = vi.fn()
+
+  const run = async () => ({
+    code: 0,
+    stdout: JSON.stringify({ state: 'ready', endpoint, client_code_sha: 'new', runtime_compatible: true })
+  })
+
+  expect((await ensureLocalGateway(run, undefined, restart)).gatewayEndpoint.instance_id).toBe('existing')
+  expect(restart).not.toHaveBeenCalled()
+})
+
 test('a dial that keeps failing after one re-ensure surfaces the error instead of looping', async () => {
   const { redialLocalGateway } = await import('./local-gateway')
   let ensures = 0
