@@ -156,6 +156,10 @@ for all of it is the same — an ordered ladder of candidates:
    Source-launcher validation shares successful results for 30 seconds, so
    boot and ticket setup do not repeatedly start Python. Launcher, PM facts,
    manifest or environment changes invalidate that result; failures are never cached.
+   The canonical CLI also proves whether a revision changes only `apps/desktop/`.
+   Honor its `runtime_compatible: true` verdict without restarting the Python owner;
+   retain the real owner/client identities and normal restart behavior for backend
+   changes or an unprovable diff. The owner applies the same proof to model calls.
 3. A failed _read_ falls to the next rung; a failed _authoritative write_
    surfaces or rolls back rather than silently retargeting.
 4. A missing capability and a transient failure are different: the first may
